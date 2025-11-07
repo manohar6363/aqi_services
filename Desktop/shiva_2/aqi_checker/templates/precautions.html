@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Precautions - AQI Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto p-4 max-w-2xl">
+        <h1 class="text-3xl font-bold text-center mb-6">Precautions Based on AQI</h1>
+
+        <!-- AQI Details -->
+        <div class="bg-white p-6 rounded shadow mb-6">
+            <h2 class="text-xl font-bold mb-4">Air Quality Details</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">PM2.5</label>
+                    <input type="number" step="0.01" name="pm25" value="{{ pm25 }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">PM10</label>
+                    <input type="number" step="0.01" name="pm10" value="{{ pm10 }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">CO</label>
+                    <input type="number" step="0.01" name="co" value="{{ co }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">O3</label>
+                    <input type="number" step="0.01" name="o3" value="{{ o3 }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">NO2</label>
+                    <input type="number" step="0.01" name="no2" value="{{ no2 }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">SO2</label>
+                    <input type="number" step="0.01" name="so2" value="{{ so2 }}" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+            </div>
+        </div>
+
+        <!-- Health Conditions -->
+        <div class="bg-white p-6 rounded shadow mb-6">
+            <h2 class="text-xl font-bold mb-4">Health Conditions (Check if applicable)</h2>
+            <div class="space-y-2">
+                <label class="flex items-center">
+                    <input type="checkbox" name="asthma" value="1" {% if asthma %}checked{% endif %} class="mr-2">
+                    Asthma
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" name="copd" value="1" {% if copd %}checked{% endif %} class="mr-2">
+                    COPD
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" name="heart" value="1" {% if heart %}checked{% endif %} class="mr-2">
+                    Heart Issues
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" name="kidney" value="1" {% if kidney %}checked{% endif %} class="mr-2">
+                    Kidney Issues
+                </label>
+            </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="text-center mb-6">
+            <button type="submit" form="precautionsForm" class="bg-blue-500 text-white px-6 py-3 rounded hover:bg-blue-600">Get Precautions</button>
+        </div>
+
+        <!-- Precaution Result -->
+        {% if precaution %}
+        <div class="bg-white p-6 rounded shadow mb-6">
+            <h2 class="text-xl font-bold mb-4">Recommended Precaution</h2>
+            <p class="text-lg text-center font-semibold text-blue-600">{{ precaution }}</p>
+        </div>
+        {% endif %}
+
+        <!-- Back Button -->
+        <div class="text-center">
+            <a href="/" class="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600">Back to Map</a>
+        </div>
+    </div>
+
+    <!-- Hidden Form for Submission -->
+    <form id="precautionsForm" method="post" style="display: none;">
+        {% csrf_token %}
+        <input type="hidden" name="pm25" value="{{ pm25 }}">
+        <input type="hidden" name="pm10" value="{{ pm10 }}">
+        <input type="hidden" name="co" value="{{ co }}">
+        <input type="hidden" name="o3" value="{{ o3 }}">
+        <input type="hidden" name="no2" value="{{ no2 }}">
+        <input type="hidden" name="so2" value="{{ so2 }}">
+        <input type="hidden" name="asthma" value="{% if asthma %}1{% endif %}">
+        <input type="hidden" name="copd" value="{% if copd %}1{% endif %}">
+        <input type="hidden" name="heart" value="{% if heart %}1{% endif %}">
+        <input type="hidden" name="kidney" value="{% if kidney %}1{% endif %}">
+    </form>
+
+    <script>
+        // Update hidden form inputs when checkboxes change
+        document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const hiddenInput = document.querySelector(`input[name="${this.name}"][type="hidden"]`);
+                hiddenInput.value = this.checked ? '1' : '';
+            });
+        });
+
+        // Update hidden form inputs when number inputs change
+        document.querySelectorAll('input[type="number"]').forEach(input => {
+            input.addEventListener('input', function() {
+                const hiddenInput = document.querySelector(`input[name="${this.name}"][type="hidden"]`);
+                if (hiddenInput) hiddenInput.value = this.value;
+            });
+        });
+    </script>
+</body>
+</html>

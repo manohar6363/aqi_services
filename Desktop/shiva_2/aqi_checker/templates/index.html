@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AQI Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto p-4">
+        <h1 class="text-3xl font-bold text-center mb-4">AQI Checker</h1>
+
+        <!-- Buttons -->
+        <div class="mb-4 text-center flex justify-center space-x-4">
+            <button id="trendsBtn" class="bg-blue-500 text-white px-4 py-2 rounded">City AQI Trends</button>
+            <button id="precautionsBtn" class="bg-green-500 text-white px-4 py-2 rounded disabled:opacity-50 disabled:cursor-not-allowed" disabled>Precautions</button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="mb-4">
+            <input type="text" id="search" placeholder="Search for a location..." class="w-full p-2 border rounded">
+        </div>
+        
+        <!-- Map Container -->
+        <div id="map" class="h-96 mb-4"></div>
+        
+        <!-- Live Location Button -->
+        <button id="liveLocation" class="bg-blue-500 text-white px-4 py-2 rounded mb-4">📍 Add Live Location</button>
+        
+        <!-- AQI Display -->
+        <div id="aqiDisplay" class="hidden bg-white p-4 rounded shadow mb-4">
+            <h2 class="text-xl font-bold mb-2">Air Quality Index</h2>
+            <div id="aqiData"></div>
+        </div>
+        
+        <!-- Comments Section -->
+        <div id="commentsSection" class="hidden bg-white p-4 rounded shadow">
+            <h2 class="text-xl font-bold mb-2">Community Comments</h2>
+            <button id="addCommentBtn" class="bg-green-500 text-white px-4 py-2 rounded mb-2">Add Comment</button>
+            <button id="viewCommentsBtn" class="bg-blue-500 text-white px-4 py-2 rounded mb-2">View Comments</button>
+            <div id="commentsList" class="mt-4"></div>
+        </div>
+    </div>
+
+    <!-- Add Comment Modal -->
+    <div id="commentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center">
+        <div class="bg-white p-6 rounded w-96">
+            <h3 class="text-lg font-bold mb-4">Add Comment</h3>
+            <input type="text" id="username" placeholder="Username (optional)" class="w-full p-2 border rounded mb-2">
+            <textarea id="message" placeholder="Your comment..." class="w-full p-2 border rounded mb-4" rows="4"></textarea>
+            <button id="submitComment" class="bg-green-500 text-white px-4 py-2 rounded mr-2">Submit</button>
+            <button id="cancelComment" class="bg-gray-500 text-white px-4 py-2 rounded">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let marker;
+        let currentLat, currentLon;
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([20, 0], 2);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            map.on('click', function(e) {
+                placeMarker(e.latlng.lat, e.latlng.lng);
+            });
+        }
+
+        // Place marker and fetch AQI
+        function placeMarker(lat, lon) {
+            if (marker) map.removeLayer(marker);
+            marker = L.marker([lat, lon]).addTo(map);
+            currentLat = lat;
+            currentLon = lon;
+            fetchAQI(lat, lon);
+            document.getElementById('commentsSection').classList.remove('hidden');
+            viewComments(); // Automatically fetch and display comments for the new location
+            document.getElementById('precautionsBtn').disabled = false; // Enable precautions button
+        }
+
+        // Fetch AQI data
+        async function fetchAQI(lat, lon) {
+            try {
+                const response = await fetch(`/api/air-quality/?lat=${lat}&lon=${lon}`);
+                const data = await response.json();
+                displayAQI(data);
+            } catch (error) {
+                console.error('Error fetching AQI:', error);
+            }
+        }
+
+        // Display AQI data
+        function displayAQI(data) {
+            const display = document.getElementById('aqiDisplay');
+            display.classList.remove('hidden');
+            const aqiData = document.getElementById('aqiData');
+            aqiData.innerHTML = `
+                <p><strong>AQI:</strong> ${data.aqi} (${getAQIDescription(data.aqi)})</p>
+                <p><strong>City:</strong> ${data.city?.name || 'Unknown'}</p>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    ${data.iaqi?.pm25 ? `<p><strong>PM2.5:</strong> ${data.iaqi.pm25.v}</p>` : ''}
+                    ${data.iaqi?.pm10 ? `<p><strong>PM10:</strong> ${data.iaqi.pm10.v}</p>` : ''}
+                    ${data.iaqi?.co ? `<p><strong>CO:</strong> ${data.iaqi.co.v}</p>` : ''}
+                    ${data.iaqi?.no2 ? `<p><strong>NO₂:</strong> ${data.iaqi.no2.v}</p>` : ''}
+                    ${data.iaqi?.o3 ? `<p><strong>O₃:</strong> ${data.iaqi.o3.v}</p>` : ''}
+                    ${data.iaqi?.so2 ? `<p><strong>SO₂:</strong> ${data.iaqi.so2.v}</p>` : ''}
+                    ${data.iaqi?.t ? `<p><strong>Temperature:</strong> ${data.iaqi.t.v}°C</p>` : ''}
+                    ${data.iaqi?.h ? `<p><strong>Humidity:</strong> ${data.iaqi.h.v}%</p>` : ''}
+                    ${data.iaqi?.w ? `<p><strong>Wind:</strong> ${data.iaqi.w.v} m/s</p>` : ''}
+                </div>
+            `;
+            // Store AQI values for precautions
+            window.currentAQI = {
+                pm25: data.iaqi?.pm25?.v || 0,
+                pm10: data.iaqi?.pm10?.v || 0,
+                co: data.iaqi?.co?.v || 0,
+                o3: data.iaqi?.o3?.v || 0,
+                no2: data.iaqi?.no2?.v || 0,
+                so2: data.iaqi?.so2?.v || 0
+            };
+        }
+
+        // Get AQI description
+        function getAQIDescription(aqi) {
+            if (aqi <= 50) return 'Good';
+            if (aqi <= 100) return 'Moderate';
+            if (aqi <= 150) return 'Unhealthy for Sensitive Groups';
+            if (aqi <= 200) return 'Unhealthy';
+            if (aqi <= 300) return 'Very Unhealthy';
+            return 'Hazardous';
+        }
+
+        // Live location
+        document.getElementById('liveLocation').addEventListener('click', function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    placeMarker(position.coords.latitude, position.coords.longitude);
+                    map.setView([position.coords.latitude, position.coords.longitude], 13);
+                });
+            } else {
+                alert('Geolocation is not supported by this browser.');
+            }
+        });
+
+        // Comments
+        document.getElementById('addCommentBtn').addEventListener('click', function() {
+            document.getElementById('commentModal').classList.remove('hidden');
+        });
+
+        document.getElementById('cancelComment').addEventListener('click', function() {
+            document.getElementById('commentModal').classList.add('hidden');
+        });
+
+        document.getElementById('submitComment').addEventListener('click', async function() {
+            const username = document.getElementById('username').value;
+            const message = document.getElementById('message').value;
+            if (!message.trim()) return alert('Please enter a message.');
+
+            try {
+                const response = await fetch('/api/add-comment/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username || null,
+                        lat: currentLat,
+                        lon: currentLon,
+                        city: 'Unknown', // Could be improved with reverse geocoding
+                        message: message
+                    })
+                });
+                if (response.ok) {
+                    document.getElementById('commentModal').classList.add('hidden');
+                    document.getElementById('username').value = '';
+                    document.getElementById('message').value = '';
+                    viewComments();
+                }
+            } catch (error) {
+                console.error('Error adding comment:', error);
+            }
+        });
+
+        document.getElementById('viewCommentsBtn').addEventListener('click', viewComments);
+
+        async function viewComments() {
+            const list = document.getElementById('commentsList');
+            list.innerHTML = '<p class="text-gray-500">Loading comments...</p>'; // Show loading indicator
+            try {
+                const response = await fetch(`/api/comments/?lat=${currentLat}&lon=${currentLon}`);
+                const data = await response.json();
+                list.innerHTML = data.comments.length > 0 ? data.comments.map(c => `
+                    <div class="border-b py-2">
+                        <p><strong>${c.username}</strong> (${new Date(c.timestamp).toLocaleString()}):</p>
+                        <p>${c.message}</p>
+                    </div>
+                `).join('') : '<p class="text-gray-500">No comments for this location yet.</p>';
+            } catch (error) {
+                console.error('Error fetching comments:', error);
+                list.innerHTML = '<p class="text-red-500">Error loading comments.</p>';
+            }
+        }
+
+        // Search functionality (basic, could be improved with geocoding API)
+        document.getElementById('search').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                // For now, just alert; implement geocoding later
+                alert('Search functionality to be implemented with geocoding API.');
+            }
+        });
+
+        // Trends button click
+        document.getElementById('trendsBtn').addEventListener('click', function() {
+            window.location.href = '/trends/';
+        });
+
+        // Precautions button click
+        document.getElementById('precautionsBtn').addEventListener('click', function() {
+            if (window.currentAQI) {
+                const params = new URLSearchParams(window.currentAQI).toString();
+                window.location.href = `/precautions/?${params}`;
+            }
+        });
+
+        // Initialize
+        initMap();
+    </script>
+</body>
+</html>

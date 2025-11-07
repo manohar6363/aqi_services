@@ -1,0 +1,20 @@
+# Virtual environment
+venv/
+env/
+.venv/
+
+# __pycache__ directories
+__pycache__/
+*.pyc
+*.pyo
+
+# .env files
+.env
+
+# Database files
+*.db
+db.sqlite3
+
+# Compiled Python files
+*.pyc
+*.pyo

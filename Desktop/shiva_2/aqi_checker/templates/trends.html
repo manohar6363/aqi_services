@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City AQI Trends</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto p-4 max-w-4xl">
+        <h1 class="text-3xl font-bold text-center mb-4">City AQI Trends</h1>
+
+        {% if plots %}
+        <!-- Display Plots -->
+        <div class="bg-white p-6 rounded shadow mb-4">
+            <h2 class="text-xl font-bold mb-4">AQI Trends</h2>
+            {% for plot in plots %}
+            <img src="{{ plot }}" alt="AQI Plot" class="w-full mb-4">
+            {% endfor %}
+        </div>
+        {% elif num_days > 0 %}
+        <!-- Step 2: Dynamic Input Slots (shown after days submitted) -->
+        <div id="inputSlots" class="bg-white p-6 rounded shadow">
+            <h2 class="text-xl font-bold mb-4">Enter AQI Data for {{ num_days }} Days</h2>
+            <form id="dataForm" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="num_days_hidden" value="{{ num_days }}">
+                <div id="slotsContainer" class="space-y-4">
+                    <!-- Slots will be generated here -->
+                </div>
+                <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded mt-4">Generate Stats</button>
+            </form>
+        </div>
+        {% else %}
+        <!-- Step 1: Ask for number of days -->
+        <div id="daysForm" class="bg-white p-6 rounded shadow mb-4">
+            <h2 class="text-xl font-bold mb-4">How many days of AQI data do you want to input?</h2>
+            <form id="daysFormEl" method="post">
+                {% csrf_token %}
+                <input type="number" id="numDays" name="num_days" min="1" max="30" required class="w-full p-2 border rounded mb-4">
+                <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded">Next</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- Back to Home -->
+        <div class="text-center mt-4">
+            <a href="/" class="bg-gray-500 text-white px-4 py-2 rounded">Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+        let numDays = {{ num_days }};
+        let slotsContainer = document.getElementById('slotsContainer');
+
+        // If num_days is set, generate slots
+        if (numDays > 0) {
+            generateSlots(numDays);
+        }
+
+        function generateSlots(days) {
+            slotsContainer.innerHTML = '';
+            for (let i = 1; i <= days; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'border p-4 rounded';
+                slot.innerHTML = `
+                    <h3 class="font-bold mb-2">Day ${i}</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-2">
+                        <input type="number" step="0.01" name="pm25_${i}" placeholder="PM2.5" class="p-2 border rounded" required>
+                        <input type="number" step="0.01" name="pm10_${i}" placeholder="PM10" class="p-2 border rounded" required>
+                        <input type="number" step="0.01" name="co_${i}" placeholder="CO" class="p-2 border rounded" required>
+                        <input type="number" step="0.01" name="o3_${i}" placeholder="O3" class="p-2 border rounded" required>
+                        <input type="number" step="0.01" name="no2_${i}" placeholder="NO2" class="p-2 border rounded" required>
+                        <input type="number" step="0.01" name="so2_${i}" placeholder="SO2" class="p-2 border rounded" required>
+                    </div>
+                    <button type="button" onclick="fetchLiveData(${i})" class="bg-blue-500 text-white px-4 py-2 rounded">Fetch Live Data</button>
+                `;
+                slotsContainer.appendChild(slot);
+            }
+        }
+
+        async function fetchLiveData(day) {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(async function(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    try {
+                        const response = await fetch(`/api/air-quality/?lat=${lat}&lon=${lon}`);
+                        const data = await response.json();
+                        if (data.iaqi) {
+                            document.querySelector(`input[name="pm25_${day}"]`).value = data.iaqi.pm25 ? data.iaqi.pm25.v : '';
+                            document.querySelector(`input[name="pm10_${day}"]`).value = data.iaqi.pm10 ? data.iaqi.pm10.v : '';
+                            document.querySelector(`input[name="co_${day}"]`).value = data.iaqi.co ? data.iaqi.co.v : '';
+                            document.querySelector(`input[name="o3_${day}"]`).value = data.iaqi.o3 ? data.iaqi.o3.v : '';
+                            document.querySelector(`input[name="no2_${day}"]`).value = data.iaqi.no2 ? data.iaqi.no2.v : '';
+                            document.querySelector(`input[name="so2_${day}"]`).value = data.iaqi.so2 ? data.iaqi.so2.v : '';
+                        }
+                    } catch (error) {
+                        console.error('Error fetching live data:', error);
+                        alert('Failed to fetch live data.');
+                    }
+                });
+            } else {
+                alert('Geolocation is not supported.');
+            }
+        }
+    </script>
+</body>
+</html>
